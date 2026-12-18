@@ -5,6 +5,12 @@
 
 `default_nettype none
 
+typedef struct packed {
+    logic [7:0] data;
+    logic valid;
+    logic continuation;
+} spi_to_cpu_t;
+
 module tt_um_example (
     input  wire [7:0] ui_in,    // Dedicated inputs
     output wire [7:0] uo_out,   // Dedicated outputs
@@ -16,12 +22,51 @@ module tt_um_example (
     input  wire       rst_n     // reset_n - low to reset
 );
 
-  // All output pins must be assigned. If not used, assign to 0.
-  assign uo_out  = ui_in + uio_in;  // Example: ou_out is the sum of ui_in and uio_in
-  assign uio_out = 0;
-  assign uio_oe  = 0;
+wire _unassigned = &{ui_in,uio_in,ena,clk,rst_n};
 
-  // List all unused inputs to prevent warnings
-  wire _unused = &{ena, clk, rst_n, 1'b0};
+spi_to_cpu_t spi_to_cpu;
+assign uo_out[7:2] = 6'b0;
+assign uo_out[1]=_unassigned;
+assign uio_out = 8'b0;
+assign uio_oe = 8'b0;
+	// icache icache0 (
+    // 	.read_addr(ui_in),
+    // 	.read_data(),
+    // 	.write_addr(),
+    // 	.write_data(),
+    // 	.we(),
+    // 	.clk(clk),
+	// 	.rst_n(rst_n)
+  	// );
+  	// dcache dcache0 (
+    // 	.read_addr(uio_in),
+    // 	.read_data(),
+    // 	.write_addr(),
+    // 	.write_data(),
+    // 	.we(),
+    // 	.clk(clk),
+    // 	.rst_n(rst_n)
+  	// );
+
+    spi_controller spic (
+        .mosi(ui_in[0]),
+        .miso(uo_out[0]),
+        .en(ui_in[1]),
+        .clk(clk),
+        .rst_n(rst_n),
+        .out_byte(spi_to_cpu.data),
+        .out_valid(spi_to_cpu.valid),
+        .out_continuation(spi_to_cpu.continuation)
+    );
+
+    cpu cpu0(
+        .input_packet(spi_to_cpu.data),
+        .input_valid(spi_to_cpu.valid),
+        .input_continuation(spi_to_cpu.continuation),
+        .clk(clk),
+        .rst_n(rst_n)
+    );
+
+
 
 endmodule
